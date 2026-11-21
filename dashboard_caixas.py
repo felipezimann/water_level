@@ -77,11 +77,11 @@ SENSORES: dict[str, dict[str, Any]] = {
         "cor_temp": "blue",
         "cor_humi": "purple",
         "refs": [
-            {"y": 360, "cor": "green", "largura": 1.5, "opacidade": 0.75},
-            {"y": 650, "cor": "green", "largura": 1, "opacidade": 0.75},
-            {"y": 780, "cor": "orange", "largura": 1.5, "opacidade": 0.75},
-            {"y": 850, "cor": "salmon", "largura": 1.5, "opacidade": 0.75},
-            {"y": 1000, "cor": "red", "largura": 1.5, "opacidade": 0.75},
+            {"y": 360, "cor": "green", "largura": 1.0, "opacidade": 0.75},
+            {"y": 650, "cor": "green", "largura": 1.0, "opacidade": 0.75},
+            {"y": 780, "cor": "orange", "largura": 1.0, "opacidade": 0.75},
+            {"y": 850, "cor": "salmon", "largura": 1.0, "opacidade": 0.75},
+            {"y": 1000, "cor": "red", "largura": 1.0, "opacidade": 0.75},
         ],
         # (texto, posição "first"/"last", y)
         "anotacoes": [
@@ -103,13 +103,13 @@ SENSORES: dict[str, dict[str, Any]] = {
         "cor_temp": "steelblue",
         "cor_humi": "salmon",
         "refs": [
-            {"y": 420, "cor": "green", "largura": 1.0, "opacidade": 1},
-            {"y": 640, "cor": "orange", "largura": 1.0, "opacidade": 1},
+            {"y": 415, "cor": "green", "largura": 1.0, "opacidade": 0.75},
+            {"y": 650, "cor": "orange", "largura": 1.0, "opacidade": 0.75},
         ],
         # Áreas sombreadas entre dois níveis (y0 e y1, em mm)
         "faixas": [
-            {"y0": 600, "y1": 680, "cor": "orange", "opacidade": 0.05},
-            {"y0": 410, "y1": 430, "cor": "green", "opacidade": 0.05},
+            {"y0": 600, "y1": 705, "cor": "orange", "opacidade": 0.05},
+            {"y0": 405, "y1": 425, "cor": "green", "opacidade": 0.05},
         ],
         # Limite mínimo (mm): só é desenhado quando o checkbox está marcado
         "limite_minimo": 2000,
@@ -413,7 +413,8 @@ def criar_fig_dados(dfs: dict[str, pd.DataFrame], mostrar_media: bool, mostrar_l
     fig.update_xaxes(title_text=None, showticklabels=True)
     fig.update_layout(
         height=312 * (n_dist + 2),
-        hovermode="x",
+        hovermode='x unified',
+        hoversubplots='axis',
         margin=dict(l=70, r=30, t=120, b=50),
         legend=dict(
             orientation="h",
@@ -421,7 +422,7 @@ def criar_fig_dados(dfs: dict[str, pd.DataFrame], mostrar_media: bool, mostrar_l
             y=1.02,
             xanchor="center",
             yanchor="bottom",
-            font=dict(size=12),
+            font=dict(size=10),
             bordercolor="gray",
             borderwidth=1,
         ),
