@@ -273,7 +273,8 @@ def limpar(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     if df.empty:
         return df
     mask = pd.Series(True, index=df.index)
-    for col in ("statusDist", "statusTempHumd"):
+    # for col in ("statusDist", "statusTempHumd"):
+    for col in ("statusDist"):
         if col in df.columns:
             mask &= df[col] == "Success"
     limite = cfg.get("dist_mm_max")
