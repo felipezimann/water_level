@@ -120,13 +120,17 @@ SENSORES: dict[str, dict[str, Any]] = {
         "titulo": "Caixa D'água :shower:",
         "aba": "Esp32-S3",
         "tag": ":shower:",
-        "path": None,  # <- preencher quando o sensor começar a enviar dados
+        "path": "water_level/esp32s3_caixa_superior/data_log",
         "dist_mm_max": None,
         "tem_media": False,
-        "cor_dist": "teal",
+        "cor_dist": "sienna",
         "cor_temp": "darkorange",
         "cor_humi": "goldenrod",
-        "refs": [],
+        "refs": [
+            {"y": 0, "cor": "green", "largura": 1.5, "opacidade": 1},   # <- nível "cheia"
+            {"y": 2500, "cor": "red",   "largura": 1.5, "opacidade": 1},   # <- nível "vazia"
+        ],
+        "faixas": [],
         "anotacoes": [],
     },
 }
