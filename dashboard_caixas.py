@@ -127,9 +127,11 @@ SENSORES: dict[str, dict[str, Any]] = {
         "cor_temp": "darkorange",
         "cor_humi": "goldenrod",
         "refs": [
-            {"y": 0, "cor": "green", "largura": 1.5, "opacidade": 1},   # <- nível "cheia"
-            {"y": 2500, "cor": "red",   "largura": 1.5, "opacidade": 1},   # <- nível "vazia"
+            {"y": 550, "cor": "green", "largura": 1.0, "opacidade": 1},   # <- nível "cheia"
+            {"y": 500, "cor": "red",   "largura": 1.0, "opacidade": 1},   # <- nível "vazia"
         ],
+        # Limite mínimo (mm): só é desenhado quando o checkbox está marcado
+        "limite_minimo": 2500,
         "faixas": [],
         "anotacoes": [],
     },
@@ -629,7 +631,7 @@ def painel() -> None:
 
     # ---- Filtros (pills + slider) ----
     # Limites do slider alinhados em dias: ficam estáveis entre as atualizações
-    # automáticas, então o intervalo escolhido pelo usuário não é resetado.
+    # automáticas, então     o intervalo escolhido pelo usuário não é resetado.
     min_dt = (
         min(df["timestamp"].min() for df in com_dados)
         .to_pydatetime()
