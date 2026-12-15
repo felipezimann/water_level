@@ -91,6 +91,26 @@ SENSORES: dict[str, dict[str, Any]] = {
             ("Vazia", "last", 975),
         ],
     },
+    "esp32_s3": {
+        "nome": "Caixa D'água",
+        "titulo": "Caixa D'água :shower:",
+        "aba": "Esp32-S3",
+        "tag": ":shower:",
+        "path": "water_level/esp32s3_caixa_superior/data_log",
+        "dist_mm_max": None,
+        "tem_media": False,
+        "cor_dist": "sienna",
+        "cor_temp": "darkorange",
+        "cor_humi": "goldenrod",
+        "refs": [
+                {"y": 550, "cor": "green", "largura": 1.0, "opacidade": 1},   # <- nível "cheia"
+                {"y": 500, "cor": "red",   "largura": 1.0, "opacidade": 1},   # <- nível "vazia"
+        ],
+        # Limite mínimo (mm): só é desenhado quando o checkbox está marcado
+        "limite_minimo": 2500,
+        "faixas": [],
+        "anotacoes": [],
+    },
     "esp8266": {
         "nome": "Cisterna",
         "titulo": "Cisterna :droplet:",
@@ -113,26 +133,6 @@ SENSORES: dict[str, dict[str, Any]] = {
         ],
         # Limite mínimo (mm): só é desenhado quando o checkbox está marcado
         "limite_minimo": 2000,
-        "anotacoes": [],
-    },
-    "esp32_s3": {
-        "nome": "Caixa D'água",
-        "titulo": "Caixa D'água :shower:",
-        "aba": "Esp32-S3",
-        "tag": ":shower:",
-        "path": "water_level/esp32s3_caixa_superior/data_log",
-        "dist_mm_max": None,
-        "tem_media": False,
-        "cor_dist": "sienna",
-        "cor_temp": "darkorange",
-        "cor_humi": "goldenrod",
-        "refs": [
-            {"y": 550, "cor": "green", "largura": 1.0, "opacidade": 1},   # <- nível "cheia"
-            {"y": 500, "cor": "red",   "largura": 1.0, "opacidade": 1},   # <- nível "vazia"
-        ],
-        # Limite mínimo (mm): só é desenhado quando o checkbox está marcado
-        "limite_minimo": 2500,
-        "faixas": [],
         "anotacoes": [],
     },
 }
@@ -624,6 +624,12 @@ def painel() -> None:
         st.warning(aviso)
 
     validos = {k: limpar(brutos[k], ativos[k]) for k in ativos}
+    # inicio: solucao temporaria para o bug do sensor esp8266 que envia leituras inválidas
+    cist = validos["esp8266"]
+    antes = cist["timestamp"] < pd.Timestamp("2026-12-15")
+    cist.loc[antes, ["tempC", "humi"]] = cist.loc[antes, ["tempC", "humi"]].replace(0, float("nan"))
+    # fim: solucao temporaria para o bug do sensor esp8266 que envia leituras inválidas
+
     com_dados = [df for df in validos.values() if not df.empty]
     if not com_dados:
         st.warning("Nenhuma leitura válida encontrada.")
