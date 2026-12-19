@@ -14,6 +14,8 @@ Para adicionar um sensor (ex.: caixa d'água superior), basta preencher o
 "path" da entrada correspondente em SENSORS.
 """
 
+import hashlib
+import hmac
 import os
 import threading
 from datetime import datetime, timedelta
@@ -280,7 +282,7 @@ def limpar(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
         return df
     mask = pd.Series(True, index=df.index)
     # for col in ("statusDist", "statusTempHumd"):
-    for col in ("statusDist"):
+    for col in ("statusDist",):
         if col in df.columns:
             mask &= df[col] == "Success"
     limite = cfg.get("dist_mm_max")
@@ -730,6 +732,11 @@ def painel() -> None:
                         f"{s['baixados_total']} baixados desde que o app iniciou"
                     )
             st.text(f"Atualização automática: a cada {INTERVALO_ATUALIZACAO}")
+            st.text(
+                "Login por cookie: "
+                + ("ativo" if _cookie_ativo() else "INATIVO (falta COOKIE_SECRET nos secrets)")
+                + f" | Streamlit {st.__version__}"
+            )
 
     for aba, (key, cfg) in zip(abas[2:], SENSORES.items()):
         with aba:
@@ -758,14 +765,117 @@ def painel() -> None:
 # ============================================================
 
 
+# --- Cookie assinado: mantém o login depois de atualizar a página (F5) ---
+# Requer COOKIE_SECRET em st.secrets. Sem ele, o app funciona como antes
+# (login a cada F5), sem erro.
+
+COOKIE_NAME = "caixas_auth"
+COOKIE_DIAS = 7
+
+
+def _cookie_ativo() -> bool:
+    # Precisa do COOKIE_SECRET e de um Streamlit com st.components.v2
+    return "COOKIE_SECRET" in st.secrets and hasattr(st.components, "v2")
+
+
+def _assinar(expira: int) -> str:
+    # A chave inclui a senha: trocar a senha invalida os cookies já emitidos.
+    chave = (st.secrets["COOKIE_SECRET"] + st.secrets["LOGIN_PASSWORD"]).encode()
+    return hmac.new(chave, f"auth|{expira}".encode(), hashlib.sha256).hexdigest()
+
+
+def criar_token() -> str:
+    """Token no formato '<expira_epoch>.<assinatura>'. Não contém a senha."""
+    expira = int(time()) + COOKIE_DIAS * 86400
+    return f"{expira}.{_assinar(expira)}"
+
+
+def token_valido(token: str | None) -> bool:
+    if not token or not _cookie_ativo():
+        return False
+    try:
+        expira_txt, assinatura = token.split(".", 1)
+        expira = int(expira_txt)
+    except ValueError:
+        return False
+    return hmac.compare_digest(assinatura, _assinar(expira)) and expira > time()
+
+
+def _executar_js(js: str) -> None:
+    html = f"<script>{js}</script>"
+    try:
+        # Streamlit recente: executa o script na própria página
+        st.html(html, unsafe_allow_javascript=True)
+    except TypeError:
+        # Streamlit antigo (st.html ainda não aceita JavaScript)
+        import streamlit.components.v1 as components
+
+        components.html(html, height=0)
+
+
+def definir_cookie(valor: str, max_age: int) -> None:
+    """Grava (ou, com max_age=0, apaga) o cookie no navegador."""
+    _executar_js(
+        f"""
+        let proto = location.protocol;
+        try {{ if (proto === "about:") {{ proto = window.parent.location.protocol; }} }}
+        catch (e) {{}}
+        const seguro = proto === "https:" ? "; Secure" : "";
+        document.cookie = "{COOKIE_NAME}={valor}; max-age={max_age}; path=/; SameSite=Strict" + seguro;
+        """
+    )
+
+
+_JS_LER_COOKIE = """
+export default function(component) {
+    const { setStateValue } = component;
+    const prefixo = "__NOME__=";
+    const achado = document.cookie.split("; ").find((c) => c.startsWith(prefixo));
+    setStateValue("valor", achado ? achado.slice(prefixo.length) : "");
+}
+""".replace("__NOME__", COOKIE_NAME)
+
+
+@st.cache_resource
+def _leitor_cookie():
+    # Registrado uma vez só (o script roda de novo a cada interação).
+    return st.components.v2.component("leitor_cookie_login", js=_JS_LER_COOKIE)
+
+
+def _ler_cookie_do_navegador() -> str | None:
+    """Valor do cookie lido NO NAVEGADOR; None até o componente responder.
+
+    O Community Cloud remove os cookies da conexão que o servidor enxerga
+    (st.context.cookies vem vazio lá), por isso a leitura é feita no navegador.
+    """
+    resultado = _leitor_cookie()(key="leitor_cookie_login", on_valor_change=lambda: None)
+    return getattr(resultado, "valor", None)
+
+
 def check_login() -> bool:
-    """Tela simples de autenticação."""
+    """Tela simples de autenticação, com cookie para sobreviver ao F5."""
 
     if "authenticated" not in st.session_state:
         st.session_state.authenticated = False
 
     if st.session_state.authenticated:
         return True
+
+    # Sessão nova (ex.: F5): pergunta ao navegador se há um cookie válido.
+    # A resposta chega logo depois da primeira execução e dispara um novo rerun;
+    # enquanto isso a tela de login aparece normalmente (nunca fica travado).
+    # Só uma vez por sessão, senão o "Sair" logaria de novo sozinho.
+    if _cookie_ativo() and not st.session_state.get("cookie_verificado"):
+        valor = _ler_cookie_do_navegador()
+        if valor is not None:  # o navegador respondeu
+            st.session_state.cookie_verificado = True
+            if token_valido(valor):
+                st.session_state.authenticated = True
+                return True
+
+    # Logout recém-feito: apaga o cookie do navegador
+    if st.session_state.pop("apagar_cookie", False):
+        definir_cookie("", 0)
 
     _, col_login, _ = st.columns([1, 1, 1])
 
@@ -782,6 +892,9 @@ def check_login() -> bool:
                     and password == st.secrets["LOGIN_PASSWORD"]
                 ):
                     st.session_state.authenticated = True
+                    st.session_state.cookie_verificado = True
+                    if _cookie_ativo():
+                        st.session_state.gravar_cookie = criar_token()
                     st.rerun()
                 else:
                     st.error("Usuário ou senha incorretos.")
@@ -801,8 +914,15 @@ def main() -> None:
     if not check_login():
         st.stop()
 
+    # Primeira execução depois do login: grava o cookie no navegador
+    token_novo = st.session_state.pop("gravar_cookie", None)
+    if token_novo:
+        definir_cookie(token_novo, COOKIE_DIAS * 86400)
+
     if st.sidebar.button("Sair"):
         st.session_state.authenticated = False
+        st.session_state.cookie_verificado = True
+        st.session_state.apagar_cookie = True
         st.rerun()
 
     painel()
