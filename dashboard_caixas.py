@@ -80,8 +80,8 @@ SENSORES: dict[str, dict[str, Any]] = {
         "cor_humi": "purple",
         "refs": [
             {"y": 360, "cor": "green", "largura": 1.0, "opacidade": 0.75},
-            {"y": 650, "cor": "green", "largura": 1.0, "opacidade": 0.75},
-            {"y": 780, "cor": "orange", "largura": 1.0, "opacidade": 0.75},
+            {"y": 640, "cor": "green", "largura": 1.0, "opacidade": 0.75},
+            {"y": 770, "cor": "orange", "largura": 1.0, "opacidade": 0.75},
             {"y": 850, "cor": "salmon", "largura": 1.0, "opacidade": 0.75},
             {"y": 1000, "cor": "red", "largura": 1.0, "opacidade": 0.75},
         ],
@@ -105,12 +105,17 @@ SENSORES: dict[str, dict[str, Any]] = {
         "cor_temp": "darkorange",
         "cor_humi": "goldenrod",
         "refs": [
-                {"y": 550, "cor": "green", "largura": 1.0, "opacidade": 1},   # <- nível "cheia"
-                {"y": 500, "cor": "red",   "largura": 1.0, "opacidade": 1},   # <- nível "vazia"
+                {"y": 550, "cor": "green", "largura": 1.0, "opacidade": 0.75},   # <- nível "cheia"
+                {"y": 500, "cor": "red",   "largura": 1.0, "opacidade": 0.75},   # <- nível "maxima"
+                {"y": 810, "cor": "orange",   "largura": 1.0, "opacidade": 0.75},   # <- nível "min operacional"
+        ],
+        # Áreas sombreadas entre dois níveis (y0 e y1, em mm)
+        "faixas": [
+            {"y0": 780, "y1": 840, "cor": "orange", "opacidade": 0.05},
+            {"y0": 540, "y1": 560, "cor": "green", "opacidade": 0.05},
         ],
         # Limite mínimo (mm): só é desenhado quando o checkbox está marcado
         "limite_minimo": 2500,
-        "faixas": [],
         "anotacoes": [],
     },
     "esp8266": {
@@ -405,6 +410,7 @@ def criar_fig_dados(dfs: dict[str, pd.DataFrame], mostrar_media: bool, mostrar_l
             row=linha_humi,
             col=1,
         )
+        fig.update_yaxes(autorangeoptions=dict(maxallowed=100), row=linha_humi, col=1)
 
     fig.update_yaxes(title_text="Temperatura (°C)", row=linha_temp, col=1)
     fig.update_yaxes(title_text="Umidade (%)", row=linha_humi, col=1)
